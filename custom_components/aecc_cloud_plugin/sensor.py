@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
 )
 import voluptuous as vol
 
-from homeassistant.const import UnitOfEnergy, UnitOfPower
+from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -167,12 +167,7 @@ class AeccSensor(SensorEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, str(self.device.device_sn))},
-            "name": str(self.device.device_name or self.device.device_sn),
-            "model": str(self.device.icon_type) if self.device.icon_type is not None else "AECC Energy Hub",
-            "manufacturer": "AECC",
-        }
+        return self.device.device_info
 
     def _apply_reading(self, value) -> None:
         """Set state/unit from a raw reading, keeping the configured unit if the value has none."""
@@ -277,6 +272,31 @@ class AeccSensor(SensorEntity):
         self.async_write_ha_state()
 
 
+class AeccDataloggerSensor(AeccSensor):
+    """Diagnostic datalogger value taken from getDeviceBySn of a connected inverter."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, hub: MyIntegrationHub, device, name: str, key: str, field: str):
+        super().__init__(hub, device, name, key, "")
+        self._field = field
+
+    def update_data(self, new_data: dict, device_info: dict, ai: dict):
+        value = None
+        for sn in getattr(self.device, "inverter_sns", []):
+            dev = self.hub.device_data.get(sn)
+            if isinstance(dev, dict) and dev.get(self._field) not in (None, ""):
+                value = dev[self._field]
+                break
+        if value is not None:
+            self._state = str(value)
+        self._attributes = {"inverters": list(getattr(self.device, "inverter_sns", []))}
+
+        if not hasattr(self, "hass") or self.hass is None:
+            return
+        self.async_write_ha_state()
+
+
 class AeccCalculatedEnergySensor(AeccSensor, RestoreEntity):
     """Calculated energy sensor (kWh) integrated from instantaneous power (W) via Left Riemann sum."""
 
@@ -333,12 +353,7 @@ class AeccCalculatedEnergySensor(AeccSensor, RestoreEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, str(self.device.device_sn))},
-            "name": str(self.device.device_name or self.device.device_sn),
-            "model": str(self.device.icon_type) if self.device.icon_type is not None else "AECC Energy Hub",
-            "manufacturer": "AECC",
-        }
+        return self.device.device_info
 
     async def async_added_to_hass(self):
         """Restore previous energy state upon Home Assistant startup."""

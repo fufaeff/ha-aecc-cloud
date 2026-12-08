@@ -53,12 +53,7 @@ class AeccSwitch(SwitchEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, str(self.device.device_sn))},
-            "name": str(self.device.device_name or self.device.device_sn),
-            "model": str(self.device.icon_type) if self.device.icon_type is not None else "AECC Energy Hub",
-            "manufacturer": "AECC",
-        }
+        return self.device.device_info
 
     @property
     def available(self) -> bool:

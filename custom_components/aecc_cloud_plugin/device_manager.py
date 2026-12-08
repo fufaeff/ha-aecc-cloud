@@ -12,6 +12,7 @@ from .device import (
     Relay,
     PowerController,
     HeatPump,
+    Datalogger,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ class DeviceManager:
             DeviceType.RELAY: Relay,
             DeviceType.POWER_CONTROLLER: PowerController,
             DeviceType.HEAT_PUMP: HeatPump,
+            DeviceType.DATALOGGER: Datalogger,
         }
 
     def create_device(self, device_info: dict) -> Optional[BaseDevice]:

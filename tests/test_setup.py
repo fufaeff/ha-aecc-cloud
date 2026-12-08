@@ -47,11 +47,20 @@ class FakeConfigEntries:
         return True
 
 
+class FakeDeviceRegistry:
+    def __init__(self):
+        self.created = []
+
+    def async_get_or_create(self, **kwargs):
+        self.created.append(kwargs)
+
+
 class FakeHass:
     def __init__(self):
         self.data = {}
         self.services = FakeServices()
         self.config_entries = FakeConfigEntries()
+        self.device_registry = FakeDeviceRegistry()
 
 
 class FakeEntry:
@@ -69,12 +78,18 @@ class FakeEntry:
 class FakeDeviceManager:
     def __init__(self, hass, hub):
         self.devices = []
+        self.dataloggers = []
         self.entities = {"sensor": [], "switch": [], "select": [], "number": []}
 
     async def create_entities_from_data(self, data):
         sn = data.get("solarSn")
         if sn:
             self.devices.append(types.SimpleNamespace(device_sn=sn, type=55))
+        dl = data.get("datalogSn")
+        if dl:
+            self.dataloggers.append(types.SimpleNamespace(
+                device_info={"identifiers": {(DOMAIN, dl)}, "name": f"Datalogger {dl}"}
+            ))
         return self.entities
 
 
@@ -194,3 +209,13 @@ def test_is_md5(hub_module):
     assert not hub_module.is_md5(PASSWORD)
     assert hub_module.md5_hash(PASSWORD) == PASSWORD_MD5
     assert hub_module.md5_hash(PASSWORD_MD5) == PASSWORD_MD5
+
+
+def test_datalogger_registered_before_platforms(entry_module, setup):
+    setup["data"] = {"solarSn": "SN1", "datalogSn": "DL1"}
+    hass = FakeHass()
+    entry = FakeEntry("e1")
+    run(entry_module.async_setup_entry(hass, entry))
+    assert hass.device_registry.created == [
+        {"config_entry_id": "e1", "identifiers": {(DOMAIN, "DL1")}, "name": "Datalogger DL1"}
+    ]

@@ -8,6 +8,20 @@ official AECC mobile app.
 > accepts no responsibility for any damage or loss caused by its use — see the
 > [Disclaimer](../../README.md#disclaimer).
 
+## Devices
+
+Each datalogger (communication dongle) becomes its own device, and the inverter
+behind it is linked to that device (`Connected via` on the inverter page):
+
+```
+Datalogger <datalogger SN>    Serial Number, Update Frequency (diagnostic)
+ └─ <inverter model>          sensors, modes and settings below
+```
+
+The inverter device shows its real model, firmware version and serial number taken
+from `getDeviceBySn`. If the cloud reports no datalogger, the inverter is created on
+its own as before.
+
 ## Entities
 
 | Platform | Entities |

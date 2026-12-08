@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.const import Platform
 from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from .hub import MyIntegrationHub, is_md5, md5_hash
 from .const import DOMAIN
 
@@ -53,6 +54,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hub.device_manager = device_manager
     await device_manager.create_entities_from_data(device_data)
     _LOGGER.debug(f"Created devices: {device_manager.devices}")
+
+    # Dataloggers are parents (via_device) of inverters: they must exist in the
+    # device registry before the inverter entities reference them
+    registry = dr.async_get(hass)
+    for datalogger in getattr(device_manager, "dataloggers", []):
+        registry.async_get_or_create(config_entry_id=entry.entry_id, **datalogger.device_info)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = hub
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

@@ -1,5 +1,6 @@
 import logging
 from enum import Enum
+from .const import DOMAIN
 from .entity import BaseEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -15,6 +16,7 @@ class DeviceType(Enum):
     RELAY = 8  # Relay
     POWER_CONTROLLER = 9  # Power controller
     HEAT_PUMP = 10  # Heat pump
+    DATALOGGER = 100  # Communication dongle (not a cloud iconType, local only)
 
 
 class BaseDevice(BaseEntity):
@@ -37,6 +39,28 @@ class BaseDevice(BaseEntity):
         self.switch_status = None
         self.inter_connect_status = None
         self.value = None
+        # Filled from getDeviceBySn when known
+        self.model = None
+        self.sw_version = None
+        # SN of the parent Datalogger device (set only when that device is registered)
+        self.parent_datalog_sn = None
+
+    @property
+    def device_info(self) -> dict:
+        """Home Assistant device registry info shared by all entities of this device."""
+        info = {
+            "identifiers": {(DOMAIN, str(self.device_sn))},
+            "name": str(self.device_name or self.device_sn),
+            "manufacturer": "AECC",
+            "model": self.model or (str(self.icon_type) if self.icon_type is not None else "AECC Energy Hub"),
+        }
+        if self.device_sn and self.device_sn != "master":
+            info["serial_number"] = str(self.device_sn)
+        if self.sw_version:
+            info["sw_version"] = str(self.sw_version)
+        if self.parent_datalog_sn and self.parent_datalog_sn != self.device_sn:
+            info["via_device"] = (DOMAIN, str(self.parent_datalog_sn))
+        return info
 
     def update_device_info(self, device_info: dict):
         """Update basic device information."""
@@ -103,3 +127,12 @@ class HeatPump(BaseDevice):
     """Heat pump device."""
     def __init__(self, hass, hub):
         super().__init__(hass, hub, DeviceType.HEAT_PUMP)
+
+
+class Datalogger(BaseDevice):
+    """Communication dongle (datalogger) through which an inverter talks to the cloud."""
+    def __init__(self, hass, hub):
+        super().__init__(hass, hub, DeviceType.DATALOGGER)
+        self.model = "Datalogger"
+        # Inverter SNs connected through this datalogger
+        self.inverter_sns: list[str] = []

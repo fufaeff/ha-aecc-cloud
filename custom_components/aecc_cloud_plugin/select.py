@@ -127,12 +127,7 @@ class AeccWorkingModeSelect(SelectEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, str(self.device.device_sn))},
-            "name": str(self.device.device_name or self.device.device_sn),
-            "model": str(self.device.icon_type) if self.device.icon_type is not None else "AECC Energy Hub",
-            "manufacturer": "AECC",
-        }
+        return self.device.device_info
 
     async def async_select_option(self, option: str) -> None:
         """Change the selected working mode."""
@@ -208,12 +203,7 @@ class AeccPlantSelect(SelectEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, str(self.device.device_sn))},
-            "name": str(self.device.device_name or self.device.device_sn),
-            "model": str(self.device.icon_type) if self.device.icon_type is not None else "AECC Energy Hub",
-            "manufacturer": "AECC",
-        }
+        return self.device.device_info
 
     async def async_select_option(self, option: str) -> None:
         """Switch active monitored plant."""
@@ -309,12 +299,7 @@ class AeccChargerPrioritySelect(SelectEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, str(self.device.device_sn))},
-            "name": str(self.device.device_name or self.device.device_sn),
-            "model": str(self.device.icon_type) if self.device.icon_type is not None else "AECC Energy Hub",
-            "manufacturer": "AECC",
-        }
+        return self.device.device_info
 
     async def async_select_option(self, option: str) -> None:
         """Change the selected charger priority mode."""
@@ -378,12 +363,7 @@ class AeccSettingSelect(SelectEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, str(self.device.device_sn))},
-            "name": str(self.device.device_name or self.device.device_sn),
-            "model": str(self.device.icon_type) if self.device.icon_type is not None else "AECC Energy Hub",
-            "manufacturer": "AECC",
-        }
+        return self.device.device_info
 
     def _refresh(self) -> None:
         item = self.hub.get_setting_item(self._field, self.device.device_sn)

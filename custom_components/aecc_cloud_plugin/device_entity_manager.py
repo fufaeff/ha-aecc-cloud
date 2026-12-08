@@ -3,7 +3,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import Entity
-from .sensor import AeccSensor, AeccCalculatedEnergySensor
+from .sensor import AeccSensor, AeccCalculatedEnergySensor, AeccDataloggerSensor
 from .switch import AeccSwitch
 from .select import (
     AeccWorkingModeSelect,
@@ -13,9 +13,16 @@ from .select import (
     SETTING_SELECTS,
 )
 from .number import AeccSettingNumber, SETTING_NUMBERS
+from .device import BaseDevice, DeviceType
 from .device_manager import DeviceManager
 
 _LOGGER = logging.getLogger(__name__)
+
+# (name, entity key, field of the getDeviceBySn response)
+DATALOGGER_SENSORS = [
+    ("Serial Number", "datalog_sn", "datalogSn"),
+    ("Update Frequency", "update_freq", "updateFreq"),
+]
 
 
 class DeviceEntityManager:
@@ -27,6 +34,41 @@ class DeviceEntityManager:
         self.dcm = DeviceManager(self.hass, self.hub)
         self.entities: dict[str, list[Entity]] = {"sensor": [], "switch": [], "select": [], "number": []}
         self.devices = []
+
+    @property
+    def dataloggers(self) -> list[BaseDevice]:
+        """Datalogger devices: registered in the device registry before the platforms."""
+        return [d for d in self.devices if d.device_type == DeviceType.DATALOGGER]
+
+    def _attach_datalogger(self, device: BaseDevice, res: dict, entities: dict) -> None:
+        """Fill model/firmware from getDeviceBySn and hang the device under its datalogger."""
+        display = res.get("displayMap") or {}
+        device.model = display.get("Device Model") or device.model
+        device.sw_version = display.get("Device Firmware 1 Version") or device.sw_version
+
+        dl_sn = res.get("datalogSn") or display.get("datalog sn")
+        if not dl_sn or dl_sn == device.device_sn:
+            return
+        dl_sn = str(dl_sn)
+
+        datalogger = next((d for d in self.dataloggers if d.device_sn == dl_sn), None)
+        if datalogger is None:
+            datalogger = self.dcm.create_device(device_info={
+                "deviceSn": dl_sn,
+                "deviceName": f"Datalogger {dl_sn}",
+                "datalogSn": dl_sn,
+                "iconType": DeviceType.DATALOGGER.value,
+            })
+            if datalogger is None:
+                return
+            self.devices.append(datalogger)
+            _LOGGER.info(f"Datalogger device registered: {dl_sn}")
+            for name, key, field in DATALOGGER_SENSORS:
+                entities["sensor"].append(AeccDataloggerSensor(self.hub, datalogger, name, key, field))
+
+        if device.device_sn not in datalogger.inverter_sns:
+            datalogger.inverter_sns.append(device.device_sn)
+        device.parent_datalog_sn = dl_sn
 
     async def create_entities_from_data(self, data: dict) -> dict[str, list[Any]]:
         """Create device entities from cloud API response data."""
@@ -115,6 +157,7 @@ class DeviceEntityManager:
                     "switchStatus": 0,
                 })
                 self.devices.append(em)
+                self._attach_datalogger(em, res, entities)
                 display_map = res.get("displayMap", {})
                 for k, v in display_map.items():
                     entities["sensor"].append(AeccSensor(self.hub, em, k, em.device_sn + k, ""))
@@ -135,6 +178,7 @@ class DeviceEntityManager:
                     "switchStatus": 0,
                 })
                 self.devices.append(bs)
+                self._attach_datalogger(bs, res, entities)
                 display_map = res.get("displayMap", {})
                 for k, v in display_map.items():
                     entities["sensor"].append(AeccSensor(self.hub, bs, k, bs.device_sn + k, ""))
@@ -159,6 +203,16 @@ class DeviceEntityManager:
             "switchStatus": 0,
         })
         if master:
+            # Master usually shares its SN (and so its HA device) with the storage device:
+            # keep the device registry info identical for both
+            twin = next(
+                (d for d in self.devices if d.device_sn == master.device_sn and (d.model or d.parent_datalog_sn)),
+                None,
+            )
+            if twin:
+                master.model = twin.model
+                master.sw_version = twin.sw_version
+                master.parent_datalog_sn = twin.parent_datalog_sn
             self.devices.append(master)
             _LOGGER.info(f"Master energy device registered: {master.device_sn}")
 

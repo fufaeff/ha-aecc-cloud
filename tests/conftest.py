@@ -96,6 +96,7 @@ def _install_stubs() -> None:
         PERCENTAGE="%",
         STATE_ON="on",
         STATE_OFF="off",
+        EntityCategory=enum.Enum("EntityCategory", "CONFIG DIAGNOSTIC"),
     )
     _module("homeassistant.helpers.entity", Entity=_Dummy)
     _module("homeassistant.components.select", SelectEntity=type("SelectEntity", (_Dummy,), {}))
@@ -110,6 +111,9 @@ def _install_stubs() -> None:
         SwitchDeviceClass=enum.Enum("SwitchDeviceClass", "OUTLET SWITCH"),
     )
     sys.modules["homeassistant.helpers.entity_platform"].AddEntitiesCallback = object
+    sys.modules["homeassistant.helpers"].device_registry = _module(
+        "homeassistant.helpers.device_registry", async_get=lambda hass: hass.device_registry
+    )
     try:
         import voluptuous  # noqa: F401
     except ImportError:
